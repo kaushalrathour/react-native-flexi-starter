@@ -1,0 +1,55 @@
+{
+  "name": "react-native-flexi-starter",
+  "version": "3.0.1",
+  "description": "Bootstrap a custom React Native CLI app with advanced UI, deep linking, and comprehensive project setup",
+  "bin": {
+    "react-native-starter": "bin/index.js"
+  },
+  "files": [
+    "bin",
+    "overrides",
+    "README.md",
+    "SCRIPTS.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kaushalrathour/react-native-flexi-starter.git"
+  },
+  "homepage": "https://github.com/kaushalrathour/react-native-flexi-starter#readme",
+  "bugs": {
+    "url": "https://github.com/kaushalrathour/react-native-flexi-starter/issues"
+  },
+  "keywords": [
+    "react-native",
+    "cli",
+    "bootstrap",
+    "template",
+    "starter",
+    "typescript",
+    "navigation",
+    "redux",
+    "deep-linking",
+    "native"
+  ],
+  "author": {
+    "name": "Kaushal Rathour",
+    "url": "https://github.com/kaushalrathour"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=7.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "chalk": "^4.1.2",
+    "execa": "^9.6.0",
+    "fs-extra": "^11.3.0"
+  },
+  "scripts": {
+    "test": "echo \"No tests specified\" && exit 0",
+    "lint": "echo \"No linting configured\" && exit 0"
+  }
+}
