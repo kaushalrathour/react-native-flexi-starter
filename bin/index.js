@@ -186,11 +186,38 @@ async function run() {
       console.log(chalk.green('✅ Added comprehensive npm scripts to package.json'));
     }
 
-    // Step 4: Install dependency groups
+    // Step 4: Ask about optional integrations
+    console.log(chalk.cyan('\n🔌 Optional Integrations'));
+    console.log(chalk.gray('You can add these integrations now or add them later manually.\n'));
+    
+    const readline = require('readline');
+    const integrationRl = readline.createInterface({
+      input: process.stdin,
+      output: process.stdout
+    });
+
+    const askYesNo = (question) => {
+      return new Promise((resolve) => {
+        integrationRl.question(question, (answer) => {
+          const normalized = answer.trim().toLowerCase();
+          resolve(normalized === 'y' || normalized === 'yes');
+        });
+      });
+    };
+
+    const integrations = {
+      firebase: await askYesNo(chalk.cyan('🔥 Firebase (Messaging, Analytics, FCM)? (y/N): ')),
+      permissions: await askYesNo(chalk.cyan('🔐 Permissions (react-native-permissions)? (y/N): ')),
+      googleSignIn: await askYesNo(chalk.cyan('🔑 Google Sign-In / Social Auth? (y/N): ')),
+      payments: await askYesNo(chalk.cyan('💳 Payments (Stripe / Razorpay)? (y/N): ')),
+      otaUpdates: await askYesNo(chalk.cyan('📦 OTA Updates (CodePush)? (y/N): ')),
+    };
+
+    integrationRl.close();
+
+    // Step 5: Install dependency groups
     const group1 = [
       'react-native-size-matters',
-      'react-native-vector-icons',
-      'react-native-toast-message',
       'react-native-dotenv',
     ];
 
@@ -209,8 +236,26 @@ async function run() {
       '@tanstack/react-query',
       'axios',
       'react-native-mmkv',
-      'react-native-worklets',
+      'react-native-nitro-modules',
     ];
+
+    // Optional integration dependencies
+    const optionalDeps = [];
+    if (integrations.firebase) {
+      optionalDeps.push('@react-native-firebase/app', '@react-native-firebase/messaging', '@notifee/react-native');
+    }
+    if (integrations.permissions) {
+      optionalDeps.push('react-native-permissions');
+    }
+    if (integrations.googleSignIn) {
+      optionalDeps.push('@react-native-google-signin/google-signin');
+    }
+    if (integrations.payments) {
+      optionalDeps.push('react-native-razorpay');
+    }
+    if (integrations.otaUpdates) {
+      optionalDeps.push('react-native-code-push');
+    }
 
     console.log(chalk.green(`📦 Installing UI & utility dependencies: ${group1.join(', ')}...`));
     await execa('npm', ['install', ...group1], { cwd: appPath, stdio: 'inherit' });
@@ -219,26 +264,233 @@ async function run() {
     await execa('npm', ['install', ...group2], { cwd: appPath, stdio: 'inherit' });
 
     console.log(chalk.green(`📦 Installing state management & API dependencies: ${group3.join(', ')}...`));
-    await execa('npm', ['install', ...group3], { cwd: appPath, stdio: 'inherit' });
+    await execa('npm', ['instalcl', ...group3], { cwd: appPath, stdio: 'inherit' });
 
-    // Step 5: Append fonts.gradle line
-    const buildGradlePath = path.join(appPath, 'android', 'app', 'build.gradle');
-    const fontGradleLine = 'apply from: file("../../node_modules/react-native-vector-icons/fonts.gradle")';
-
-    if (await fs.pathExists(buildGradlePath)) {
-      let gradleContent = await fs.readFile(buildGradlePath, 'utf8');
-      if (!gradleContent.includes(fontGradleLine)) {
-        gradleContent = `${gradleContent.trim()}\n\n${fontGradleLine}\n`;
-        await fs.writeFile(buildGradlePath, gradleContent, 'utf8');
-        console.log(chalk.green('➕ Added fonts.gradle line to android/app/build.gradle'));
-      } else {
-        console.log(chalk.gray('✔ fonts.gradle line already present'));
-      }
-    } else {
-      console.warn(chalk.red('⚠ android/app/build.gradle not found — skipping modification'));
+    if (optionalDeps.length > 0) {
+      console.log(chalk.green(`📦 Installing optional integration dependencies: ${optionalDeps.join(', ')}...`));
+      await execa('npm', ['install', ...optionalDeps], { cwd: appPath, stdio: 'inherit' });
     }
 
-    // Step 6: Configure deep linking (CLI requires direct native file modification)
+    // Step 6: Configure optional integrations
+    if (integrations.firebase) {
+      console.log(chalk.cyan('🔥 Configuring Firebase...'));
+      
+      // Create Firebase config file
+      const firebaseConfigPath = path.join(appPath, 'src', 'config', 'firebase.ts');
+      const firebaseConfigDir = path.dirname(firebaseConfigPath);
+      await fs.ensureDir(firebaseConfigDir);
+      
+      const firebaseConfigContent = `import { initializeApp } from '@react-native-firebase/app';
+import { getMessaging } from '@react-native-firebase/messaging';
+import { apiKey, projectId, messagingSenderId, appId, authDomain } from '@env';
+
+const credentials = { apiKey, projectId, messagingSenderId, appId, authDomain };
+
+const app = initializeApp(credentials);
+
+export const messaging = getMessaging(app);
+`;
+
+      await fs.writeFile(firebaseConfigPath, firebaseConfigContent, 'utf8');
+      console.log(chalk.green('✅ Created Firebase configuration file'));
+
+      // Create notification helpers
+      const helpersDir = path.join(appPath, 'src', 'helpers');
+      await fs.ensureDir(helpersDir);
+
+      const createNotificationChannelContent = `import notifee, { AndroidImportance } from '@notifee/react-native';
+
+export default async function createNotificationChannel() {
+  await notifee.createChannel({
+    id: 'push-notification',
+    name: 'Push Notification',
+    importance: AndroidImportance.HIGH,
+  });
+}
+`;
+
+      const permissionRequestContent = `import notifee from '@notifee/react-native';
+
+export default async function requestNotificationPermission() {
+  try {
+    const result = await notifee.requestPermission();
+    if (result.authorizationStatus === 0) return false;
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+`;
+
+      await fs.writeFile(path.join(helpersDir, 'createNotificationChannel.ts'), createNotificationChannelContent, 'utf8');
+      await fs.writeFile(path.join(helpersDir, 'permissionRequestHelpers.ts'), permissionRequestContent, 'utf8');
+      console.log(chalk.green('✅ Created notification helper files'));
+
+      // Update index.js for background message handler
+      const indexJsPath = path.join(appPath, 'index.js');
+      if (await fs.pathExists(indexJsPath)) {
+        let indexContent = await fs.readFile(indexJsPath, 'utf8');
+        const firebaseImport = `import { messaging } from './src/config/firebase';\n`;
+        const backgroundHandler = `\nmessaging.setBackgroundMessageHandler(async (remoteMessage) => {
+  console.log('Message handled in the background!', remoteMessage);
+});\n\n`;
+        
+        // Add import after App import
+        if (!indexContent.includes('from \'./src/config/firebase\'')) {
+          indexContent = indexContent.replace(
+            /import App from ['"]\.\/App['"];?/,
+            `import App from './App';\n${firebaseImport}`
+          );
+        }
+        
+        // Add background handler before AppRegistry
+        if (!indexContent.includes('setBackgroundMessageHandler')) {
+          indexContent = indexContent.replace(
+            /AppRegistry\.registerComponent/,
+            `${backgroundHandler}AppRegistry.registerComponent`
+          );
+        }
+        
+        await fs.writeFile(indexJsPath, indexContent, 'utf8');
+        console.log(chalk.green('✅ Updated index.js with Firebase background handler'));
+      }
+
+      // Update App.tsx for Firebase messaging
+      const appTsxPath = path.join(appPath, 'App.tsx');
+      if (await fs.pathExists(appTsxPath)) {
+        let appContent = await fs.readFile(appTsxPath, 'utf8');
+        
+        const firebaseImports = `import { messaging } from './src/config/firebase';
+import notifee from '@notifee/react-native';
+import { LogBox } from 'react-native';
+import createNotificationChannel from './src/helpers/createNotificationChannel';
+import requestNotificationPermission from './src/helpers/permissionRequestHelpers';
+`;
+
+        // Add imports if not present
+        if (!appContent.includes('from \'./src/config/firebase\'')) {
+          const lastImportIndex = appContent.lastIndexOf('import');
+          const lastImportLine = appContent.substring(lastImportIndex, appContent.indexOf('\n', lastImportIndex) + 1);
+          appContent = appContent.replace(lastImportLine, `${lastImportLine}${firebaseImports}\n`);
+        }
+
+        // Add Firebase useEffect hooks before return statement
+        const firebaseCode = `
+  function handleDisplayNotification(id, title, body, imageUrl) {
+    notifee.displayNotification({
+      id,
+      title,
+      body,
+      android: {
+        channelId: 'push-notification',
+        largeIcon: imageUrl,
+      },
+    });
+  }
+
+  async function fetchToken() {
+    try {
+      const token = await messaging.getToken();
+      console.log('FCM Token:', token);
+      const enabled = await requestNotificationPermission();
+      if (enabled) {
+        console.log('Notification permission granted.');
+      } else {
+        console.log('Notification permission denied.');
+      }
+    } catch (error) {
+      console.error('Error fetching FCM token:', error);
+    }
+  }
+
+  useEffect(() => {
+    LogBox.ignoreLogs(['Warning: ...']);
+    createNotificationChannel();
+    fetchToken();
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = messaging.onMessage(async (remoteMessage) => {
+      const { title, body } = remoteMessage.notification;
+      const { imageUrl } = remoteMessage.notification?.android;
+      const { messageId } = remoteMessage;
+      console.log('Notification received:', title);
+      handleDisplayNotification(messageId, title, body, imageUrl);
+    });
+    return unsubscribe;
+  }, []);
+`;
+
+        // Insert before return statement
+        if (!appContent.includes('messaging.onMessage')) {
+          appContent = appContent.replace(/(\s+return \()/, `${firebaseCode}$1`);
+        }
+
+        await fs.writeFile(appTsxPath, appContent, 'utf8');
+        console.log(chalk.green('✅ Updated App.tsx with Firebase messaging'));
+      }
+
+      // Update Android build.gradle
+      const androidBuildGradlePath = path.join(appPath, 'android', 'app', 'build.gradle');
+      if (await fs.pathExists(androidBuildGradlePath)) {
+        let gradleContent = await fs.readFile(androidBuildGradlePath, 'utf8');
+        
+        // Add Firebase BOM and Analytics if not present
+        if (!gradleContent.includes('firebase-bom')) {
+          const dependenciesMatch = gradleContent.match(/(dependencies\s*\{)/);
+          if (dependenciesMatch) {
+            const insertPoint = gradleContent.indexOf('}', dependenciesMatch.index);
+            const firebaseDeps = `
+    implementation platform('com.google.firebase:firebase-bom:34.7.0')
+    implementation 'com.google.firebase:firebase-analytics'
+`;
+            gradleContent = gradleContent.slice(0, insertPoint) + firebaseDeps + gradleContent.slice(insertPoint);
+          }
+        }
+
+        // Add Google Services plugin if not present
+        if (!gradleContent.includes('com.google.gms.google-services')) {
+          gradleContent += '\napply plugin: \'com.google.gms.google-services\'\n';
+        }
+
+        await fs.writeFile(androidBuildGradlePath, gradleContent, 'utf8');
+        console.log(chalk.green('✅ Updated Android build.gradle for Firebase'));
+      }
+
+      // Update root build.gradle for Google Services classpath
+      const rootBuildGradlePath = path.join(appPath, 'android', 'build.gradle');
+      if (await fs.pathExists(rootBuildGradlePath)) {
+        let rootGradleContent = await fs.readFile(rootBuildGradlePath, 'utf8');
+        
+        if (!rootGradleContent.includes('com.google.gms:google-services')) {
+          const classpathMatch = rootGradleContent.match(/(dependencies\s*\{)/);
+          if (classpathMatch) {
+            const insertPoint = rootGradleContent.indexOf('}', classpathMatch.index);
+            const googleServicesClasspath = `
+        classpath('com.google.gms:google-services:4.4.4')
+`;
+            rootGradleContent = rootGradleContent.slice(0, insertPoint) + googleServicesClasspath + rootGradleContent.slice(insertPoint);
+          }
+        }
+
+        await fs.writeFile(rootBuildGradlePath, rootGradleContent, 'utf8');
+        console.log(chalk.green('✅ Updated root build.gradle for Google Services'));
+      }
+
+      console.log(chalk.yellow('\n⚠️  Firebase setup instructions:'));
+      console.log(chalk.gray('   • Add Firebase credentials to .env file:'));
+      console.log(chalk.gray('     FIREBASE_API_KEY=your_api_key'));
+      console.log(chalk.gray('     FIREBASE_PROJECT_ID=your_project_id'));
+      console.log(chalk.gray('     FIREBASE_MESSAGING_SENDER_ID=your_sender_id'));
+      console.log(chalk.gray('     FIREBASE_APP_ID=your_app_id'));
+      console.log(chalk.gray('     FIREBASE_AUTH_DOMAIN=your_auth_domain'));
+      console.log(chalk.gray('   • Download google-services.json from Firebase Console'));
+      console.log(chalk.gray('   • Place it in android/app/google-services.json'));
+      console.log(chalk.gray('   • Download GoogleService-Info.plist from Firebase Console'));
+      console.log(chalk.gray('   • Place it in ios/GoogleService-Info.plist'));
+    }
+
+    // Step 7: Configure deep linking (CLI requires direct native file modification)
     console.log(chalk.cyan('🔗 Setting up deep linking configuration...'));
     
     // Create readline interface for deep linking configuration
@@ -445,7 +697,7 @@ async function run() {
     // Close deep linking readline interface
     deepLinkRl.close();
     
-    // Step 7: Configure git repository with custom initial commit
+    // Step 8: Configure git repository with custom initial commit
     console.log(chalk.cyan('📋 Setting up git repository...'));
     
     try {
@@ -496,7 +748,7 @@ ${configSection}
       console.log(chalk.gray('   You can manually configure git later'));
     }
     
-    // Step 8: Clean up template files
+    // Step 9: Clean up template files
     console.log(chalk.cyan('🧹 Cleaning up template files...'));
     const packageJsonTemplatePath = path.join(appPath, 'package.json.template');
     if (await fs.pathExists(packageJsonTemplatePath)) {
@@ -562,7 +814,6 @@ ${configSection}
     console.log(chalk.yellow('🔧 Dependency Installation Issues:'));
     console.log(chalk.gray('• If packages are missing or corrupted, run: rm -rf node_modules package-lock.json && npm install'));
     console.log(chalk.gray('• For npm permission errors, try: npm cache clean --force'));
-    console.log(chalk.gray('• Vector icons not showing: Ensure you ran npx react-native link react-native-vector-icons'));
     
     console.log(chalk.yellow('\n🍎 iOS/CocoaPods Issues:'));
     console.log(chalk.gray('• Worklet errors: Ensure babel.config.js includes react-native-worklets/plugin'));
@@ -576,7 +827,6 @@ ${configSection}
     console.log(chalk.yellow('\n🤖 Android Issues:'));
     console.log(chalk.gray('• Gradle build fails: cd android && ./gradlew clean'));
     console.log(chalk.gray('• Metro bundler issues: npx react-native start --reset-cache'));
-    console.log(chalk.gray('• Vector icons not showing: Check that fonts.gradle is applied in build.gradle'));
     console.log(chalk.gray('• ADB device not found: Enable USB debugging and check adb devices'));
     
     console.log(chalk.yellow('\n📦 Metro/Bundler Issues:'));
@@ -600,6 +850,27 @@ ${configSection}
     console.log(chalk.gray('• Access in code: import Config from "react-native-dotenv"'));
     console.log(chalk.gray('• Restart Metro after changing .env: npm start --reset-cache'));
     
+    // Show integration summary
+    const selectedIntegrations = Object.entries(integrations)
+      .filter(([_, selected]) => selected)
+      .map(([name]) => name);
+    
+    if (selectedIntegrations.length > 0) {
+      console.log(chalk.cyan('\n🔌 Selected Integrations:'));
+      selectedIntegrations.forEach(integration => {
+        const emoji = {
+          firebase: '🔥',
+          permissions: '🔐',
+          googleSignIn: '🔑',
+          payments: '💳',
+          otaUpdates: '📦',
+        }[integration] || '✅';
+        console.log(chalk.gray(`   ${emoji} ${integration.charAt(0).toUpperCase() + integration.slice(1)}`));
+      });
+    } else {
+      console.log(chalk.gray('\n💡 No optional integrations selected. You can add them later if needed.'));
+    }
+
     console.log(chalk.cyan('\n💬 Need Help? Visit: https://github.com/kaushalSTC/react-native-starter/issues'));
     console.log(chalk.gray('For React Native specific issues: https://reactnative.dev/docs/troubleshooting'));
   } catch (err) {

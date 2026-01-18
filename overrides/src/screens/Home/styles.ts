@@ -15,7 +15,7 @@ export const getStyling = (colors: AppColors) => {
       gap: `${Spacing.md}@vs`,
     },
     heading: {
-      fontSize: `${FontSize.xl}@s`,
+      fontSize: `${FontSize.title}@s`,
       color: colors.textPrimary,
       fontWeight: 'bold',
       textAlign: 'center',

@@ -9,13 +9,14 @@ const Onboarding = ({ navigation }: OnboardingScreenProps) => {
   const styles = useMemo(() => {
     return getStyling(colors);
   }, [colors]);
+
+  const handleNavigateHome = () => {
+    navigation.navigate('Home');
+  };
+
   return (
     <View style={styles.container}>
-      <Pressable
-        onPress={() => {
-          navigation.navigate('Home');
-        }}
-      >
+      <Pressable onPress={handleNavigateHome}>
         <Text style={styles.subHeading}>Go Home</Text>
       </Pressable>
     </View>

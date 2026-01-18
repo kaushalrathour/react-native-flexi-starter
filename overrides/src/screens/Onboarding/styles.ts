@@ -16,8 +16,8 @@ export const getStyling = (colors: AppColors) => {
     },
     subHeading: {
       fontSize: `${FontSize.medium}@s`,
-      color: colors.secondary
-    }
+      color: colors.secondary,
+    },
   });
 };
 

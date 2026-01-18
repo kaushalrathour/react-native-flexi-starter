@@ -5,8 +5,8 @@ import { AppColors } from '../../types/colors';
 export const getStyling = (colors: AppColors) => {
   return ScaledSheet.create({
     safeAreaContainer: {
-        flex: 1,
-        backgroundColor: colors.backgroundPrimary
+      flex: 1,
+      backgroundColor: colors.backgroundPrimary,
     },
     container: {
       flex: 1,

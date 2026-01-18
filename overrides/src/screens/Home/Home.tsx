@@ -11,6 +11,11 @@ const Home = ({ navigation }: HomeScreenProps) => {
   const styles = useMemo(() => {
     return getStyling(colors);
   }, [colors]);
+
+  const handleNavigateOnboarding = () => {
+    navigation.navigate('Onboarding');
+  };
+
   return (
     <>
       <ThemeToggle position="top-right" />
@@ -83,7 +88,7 @@ const Home = ({ navigation }: HomeScreenProps) => {
 
         <ThemeDemo />
 
-        <Pressable style={styles.primaryButton} onPress={() => navigation.navigate('Onboarding')}>
+        <Pressable style={styles.primaryButton} onPress={handleNavigateOnboarding}>
           <Text style={styles.buttonText}>👋 Check Onboarding Screen</Text>
         </Pressable>
 

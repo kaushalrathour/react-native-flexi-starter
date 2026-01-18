@@ -37,8 +37,8 @@ const StackNavigator = () => {
         },
       }}
     >
-      {items.map((item, index) => {
-        return <Screen {...item} key={index} />;
+      {items.map((item) => {
+        return <Screen {...item} key={item.name} />;
       })}
     </Navigator>
   );
