@@ -3,14 +3,8 @@
   "version": "3.0.1",
   "description": "Bootstrap a custom React Native CLI app with advanced UI, deep linking, and comprehensive project setup",
   "bin": {
-    "react-native-starter": "bin/index.js"
+    "react-native-flexi-starter": "bin/index.js"
   },
-  "files": [
-    "bin",
-    "overrides",
-    "README.md",
-    "SCRIPTS.md"
-  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/kaushalrathour/react-native-flexi-starter.git"
